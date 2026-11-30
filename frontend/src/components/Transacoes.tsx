@@ -3,6 +3,19 @@ import type { Transacao, CategoriaAPI } from '../types';
 import { ModalEditarTransacao } from './ModalEditarTransacao';
 import { cadastrarTransacao, listarTransacoes } from '../Services/api';
 
+type TransacaoRecebida = {
+  idTransacao?: number;
+  id?: string | number;
+  descricao: string;
+  valor: number | string;
+  dataTransacao?: string;
+  data?: string;
+  tipo: Transacao['tipo'];
+  categoria?: { nome: string } | string | null;
+  estabelecimento?: string | null;
+  recorrencia?: boolean | null;
+};
+
 interface TransacoesProps {
   transacoes: Transacao[];
   setTransacoes: React.Dispatch<React.SetStateAction<Transacao[]>>;
@@ -52,14 +65,14 @@ export const Transacoes: React.FC<TransacoesProps> = ({
         .then((dados) => {
           if (Array.isArray(dados)) {
             // Mapeia o retorno da API para a estrutura do Front-end
-            const formatadas: Transacao[] = dados.map((t: any) => ({
-              id: String(t.idTransacao || t.id),
+            const formatadas: Transacao[] = dados.map((t: TransacaoRecebida) => ({
+              id: String(t.idTransacao ?? t.id),
               descricao: t.descricao,
               valor: typeof t.valor === 'number' ? t.valor : parseFloat(t.valor),
-              data: t.dataTransacao || t.data,
+              data: t.dataTransacao ?? t.data ?? '',
               tipo: t.tipo,
-              categoria: typeof t.categoria === 'object' ? t.categoria.nome : t.categoria,
-              establishment: t.estabelecimento,
+              categoria: typeof t.categoria === 'string' ? t.categoria : t.categoria?.nome,
+              establishment: t.estabelecimento ?? undefined,
               recorrente: Boolean(t.recorrencia)
             }));
             setTransacoes(formatadas);
@@ -69,11 +82,10 @@ export const Transacoes: React.FC<TransacoesProps> = ({
     }
   }, [setTransacoes]);
 
-  useEffect(() => {
-    if (categorias && categorias.length > 0 && !categorias.includes(categoria)) {
-      setCategoria(categorias[0]);
-    }
-  }, [categorias, categoria]);
+  const categoriaEfetiva =
+    categorias.length > 0 && !categorias.includes(categoria)
+      ? categorias[0]
+      : categoria;
 
   // 2. Salva a nova transação chamando o Spring Boot (POST)
   const handleNovaTransacao = async (e: React.FormEvent) => {
@@ -86,7 +98,7 @@ export const Transacoes: React.FC<TransacoesProps> = ({
       return;
     }
     const usuarioIdNum = parseInt(usuarioIdSalvo, 10);
-    const categoriaSelecionada = categoriasAPI.find(c => c.nome === categoria);
+    const categoriaSelecionada = categoriasAPI.find(c => c.nome === categoriaEfetiva);
     if (tipo === 'DESPESA' && !categoriaSelecionada) {
       alert('Selecione uma categoria válida.');
       return;
@@ -310,7 +322,7 @@ export const Transacoes: React.FC<TransacoesProps> = ({
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
               <select
-                value={categoria}
+                value={categoriaEfetiva}
                 onChange={(e) => setCategoria(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
               >
