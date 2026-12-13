@@ -275,11 +275,11 @@ export function OrcamentosEMetas({ orcamentos, setOrcamentos, categoriasAPI, car
                   ]} />
                 </div>
                 <div>
-                  <p className="mb-1 flex justify-between gap-2 text-xs text-slate-700"><span>Atingido</span><strong className="text-emerald-700">{porcentagem(percentual)}</strong></p>
+                  <p className="mb-1 flex justify-between gap-2 text-xs text-slate-700"><span>Atingido</span><strong className="text-[#a8093a]">{porcentagem(percentual)}</strong></p>
                   <div role="progressbar" aria-label={'Progresso de ' + meta.nome} aria-valuenow={Math.min(100, percentual)}
                     aria-valuetext={porcentagem(percentual)}
                     className="h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full rounded-full bg-emerald-600" style={{ width: Math.min(100, percentual) + '%' }} />
+                    <div className="h-full rounded-full bg-[#c4003d]" style={{ width: Math.min(100, percentual) + '%' }} />
                   </div>
                 </div>
                 <dl className="grid grid-cols-2 gap-2 text-xs">

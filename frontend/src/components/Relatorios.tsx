@@ -312,16 +312,6 @@ const despesasPorCategoria: { [cat: string]: number } = {};
     }))
     .sort((a, b) => b.valor - a.valor);
 
-  const despesasPorEstabelecimento = new Map<string, { nome: string; total: number }>();
-  for (const transacao of transacoesMesAtual) {
-    if (transacao.tipo !== 'DESPESA') continue;
-    const nome = transacao.establishment?.trim() || 'Sem estabelecimento';
-    const chave = nome.toLocaleLowerCase('pt-BR');
-    const grupo = despesasPorEstabelecimento.get(chave);
-    if (grupo) grupo.total += transacao.valor;
-    else despesasPorEstabelecimento.set(chave, { nome, total: transacao.valor });
-  }
-  const rankingEstabelecimentos = [...despesasPorEstabelecimento.values()].sort((a, b) => b.total - a.total);
   const rendaBase = receitasMesAtual || salarioLiquido;
   const comprometimento = rendaBase > 0 ? (despesasMesAtual / rendaBase) * 100 : null;
 
@@ -534,20 +524,6 @@ const despesasPorCategoria: { [cat: string]: number } = {};
           </div>
         )}
       </div>
-      <section aria-labelledby="ranking-estabelecimentos" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <h2 id="ranking-estabelecimentos" className="text-lg font-bold text-slate-800">Gastos por estabelecimento</h2>
-        <p className="text-sm text-slate-600">Despesas registradas no mês atual.</p>
-        {rankingEstabelecimentos.length ? (
-          <dl className="divide-y divide-slate-100">
-            {rankingEstabelecimentos.map(item => (
-              <div key={item.nome} className="flex justify-between gap-3 py-2 text-sm">
-                <dt className="min-w-0 break-words text-slate-700">{item.nome}</dt>
-                <dd className="shrink-0 font-semibold tabular-nums text-slate-900">{moeda(item.total)}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : <p className="text-sm text-slate-600">Nenhuma despesa registrada neste mês.</p>}
-      </section>
     </div>
   );
 };

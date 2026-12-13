@@ -59,8 +59,8 @@ export function AlertasFinanceiros({ orcamentos, atualizarGatilho }: AlertasProp
       <ul aria-label="Alertas e análises"
         tabIndex={alertas.length > 4 ? 0 : undefined}
         className={'grid flex-1 gap-2 sm:grid-cols-2 ' + (alertas.length > 4 ? 'xl:max-h-64 xl:overflow-y-auto xl:pr-1' : '')}>
-        {alertas.map(alerta => (
-          <li key={alerta.id}>
+        {alertas.map((alerta, indice) => (
+          <li key={alerta.id} className={indice === alertas.length - 1 && alertas.length % 2 !== 0 ? 'col-span-full' : undefined}>
             <a href="#orcamentos" className={card + ' h-full hover:border-slate-400'}>
               <span className={icone + ' ' + alerta.texto}><CircleAlert size={16} aria-hidden="true" /></span>
               <span className="min-w-0">
@@ -71,19 +71,19 @@ export function AlertasFinanceiros({ orcamentos, atualizarGatilho }: AlertasProp
           </li>
         ))}
         {!erro && renda && (
-          <li className={card}>
+          <li className={card + ' col-span-full'}>
             <span className={icone + (queda ? ' bg-amber-100 text-amber-800' : ' bg-emerald-100 text-emerald-800')}><IconeRenda aria-hidden="true" size={16} /></span>
             <div><h3 className="font-semibold leading-tight text-slate-900">{renda.tipo}</h3><p className="mt-0.5 text-xs leading-snug text-slate-600">{renda.mensagem}</p></div>
           </li>
         )}
         {!erro && reserva && (
-          <li className={card}>
+          <li className={card + ' col-span-full'}>
             <span className={icone + ' bg-indigo-100 text-indigo-700'}><IconeReserva aria-hidden="true" size={16} /></span>
             <div><h3 className="font-semibold leading-tight text-slate-900">{reserva.tipo}</h3><p className="mt-0.5 text-xs leading-snug text-slate-600">{moedaNaMensagem(reserva.mensagem)}</p></div>
           </li>
         )}
-        {erro && <li role="status" className="text-xs text-slate-600">As análises de renda e reserva estão indisponíveis.</li>}
-        {!erro && !analises && <li role="status" className="text-xs text-slate-600">Carregando análises…</li>}
+        {erro && <li role="status" className="col-span-full text-xs text-slate-600">As análises de renda e reserva estão indisponíveis.</li>}
+        {!erro && !analises && <li role="status" className="col-span-full text-xs text-slate-600">Carregando análises…</li>}
       </ul>
     </section>
   );

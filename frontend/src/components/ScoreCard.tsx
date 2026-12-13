@@ -11,6 +11,11 @@ interface ScoreCardProps {
   atualizarGatilho?: unknown; // Opcional: recarrega o score se houver nova transação
 }
 
+const rotulosNivel = new Map([
+  ['ATENCAO', 'ATENÇÃO'],
+  ['CRITICO', 'CRÍTICO'],
+]);
+
 export const ScoreCard = ({ atualizarGatilho }: ScoreCardProps) => {
   const [dadosScore, setDadosScore] = useState<ScoreFinanceiro | null>(null);
   const usuarioId = localStorage.getItem('usuarioId');
@@ -107,7 +112,7 @@ export const ScoreCard = ({ atualizarGatilho }: ScoreCardProps) => {
         <span
           className={`px-3 py-1 rounded-full text-xs font-semibold border ${estilo.badge}`}
         >
-          {dadosScore.nivel}
+          {rotulosNivel.get(dadosScore.nivel) ?? dadosScore.nivel}
         </span>
       </div>
 
