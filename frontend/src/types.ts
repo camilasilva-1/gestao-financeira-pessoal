@@ -1,5 +1,12 @@
 export type TipoTransacao = 'RECEITA' | 'DESPESA';
 
+export interface DadosPerfil {
+  idUsuario: number;
+  nome: string;
+  email: string;
+  salarioLiquido: number | null;
+}
+
 export interface Transacao {
   id: string;
   descricao: string;

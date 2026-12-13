@@ -1,4 +1,31 @@
-const API_BASE_URL = 'http://localhost:8080/api';
+import type { DadosPerfil } from '../types';
+
+export const API_URL = (import.meta.env.VITE_API_URL?.trim() || 'http://localhost:8080').replace(/\/+$/, '');
+const API_BASE_URL = API_URL + '/api';
+
+export const consultarPerfil = (usuarioId: string, signal: AbortSignal) =>
+  fetch(API_BASE_URL + '/usuarios/' + usuarioId, { credentials: 'include', signal });
+
+export const atualizarPerfil = async (usuarioId: number, nome: string, salarioLiquido: number | null): Promise<DadosPerfil> => {
+  const resposta = await fetch(API_BASE_URL + '/usuarios/' + usuarioId + '/perfil', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest'
+    },
+    body: JSON.stringify({ nome, salarioLiquido }),
+  });
+
+  if (!resposta.ok) {
+    if (resposta.status === 401 || resposta.status === 403) {
+      throw new Error('Sua sessão expirou. Entre novamente para alterar o perfil.');
+    }
+    throw new Error('Não foi possível salvar. Confira o nome e o salário informado.');
+  }
+
+  return resposta.json();
+};
 
 // 1. Função de Login
 // 1. Função de Login

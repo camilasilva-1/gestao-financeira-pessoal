@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { API_URL } from '../Services/api';
 
 interface ScoreFinanceiro {
   score: number;
@@ -12,36 +13,31 @@ interface ScoreCardProps {
 
 export const ScoreCard = ({ atualizarGatilho }: ScoreCardProps) => {
   const [dadosScore, setDadosScore] = useState<ScoreFinanceiro | null>(null);
-  const [carregando, setCarregando] = useState(true);
+  const usuarioId = localStorage.getItem('usuarioId');
+  const [carregando, setCarregando] = useState(Boolean(usuarioId));
 
- useEffect(() => {
-    const usuarioSalvo = localStorage.getItem('usuario');
-    const usuarioId =
-      localStorage.getItem('usuarioId') ||
-      (usuarioSalvo ? JSON.parse(usuarioSalvo).idUsuario : null);
+  useEffect(() => {
+    if (!usuarioId) return;
+    const consulta = new AbortController();
 
-    if (!usuarioId) {
-      setCarregando(false);
-      return;
-    }
-
-    fetch(`http://localhost:8080/insights/${usuarioId}/score`, {
-      credentials: 'include',
+    fetch(`${API_URL}/insights/${usuarioId}/score`, {
+      credentials: 'include', signal: consulta.signal,
     })
       .then((res) => {
         if (!res.ok) throw new Error('Erro ao buscar score');
         return res.json();
       })
       .then((data: ScoreFinanceiro) => {
-        setDadosScore(data);
+        if (!consulta.signal.aborted) setDadosScore(data);
       })
       .catch((err) => {
-        console.error('Erro ao carregar score financeiro:', err);
+        if (!consulta.signal.aborted) console.error('Erro ao carregar score financeiro:', err);
       })
       .finally(() => {
-        setCarregando(false);
+        if (!consulta.signal.aborted) setCarregando(false);
       });
-  }, [atualizarGatilho]);
+    return () => consulta.abort();
+  }, [usuarioId, atualizarGatilho]);
 
   // Alinhado às faixas do InsightService.java (0 a 100 pontos)
   const obterEstiloFaixa = (nivel: string, score: number) => {

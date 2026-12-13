@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { API_URL } from '../Services/api';
 import type { Transacao } from '../types';
 
 interface Regra503020 {
@@ -27,6 +28,7 @@ interface RelatorioConsultado {
 
 interface RelatoriosProps {
   transacoes: Transacao[];
+  salarioLiquido: number;
 }
 
 // Sempre seleciona o mês completo, independentemente do dia.
@@ -45,7 +47,15 @@ const obterDatasDoMes = (periodo: string) => {
   };
 };
 
-export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
+async function consultarHistorico(usuarioId: string, signal?: AbortSignal): Promise<RelatorioSalvo[]> {
+  const resposta = await fetch(API_URL + '/api/relatorios/historico?usuarioId=' + usuarioId, {
+    credentials: 'include', signal,
+  });
+  if (!resposta.ok) throw new Error('Falha na consulta ao histórico');
+  return resposta.json();
+}
+
+export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes, salarioLiquido }) => {
   const [regra, setRegra] = useState<Regra503020 | null>(null);
   const [erroRegra, setErroRegra] = useState(false);
   const [historicoRelatorios, setHistoricoRelatorios] = useState<RelatorioSalvo[]>([]);
@@ -59,18 +69,16 @@ export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
   const [consultandoRelatorio, setConsultandoRelatorio] = useState(false);
   const [relatorioConsultado, setRelatorioConsultado] = useState<RelatorioConsultado | null>(null);
 
-  const buscarHistorico = async () => {
+  useEffect(() => {
     const id = localStorage.getItem('usuarioId');
     if (!id) return;
-    const resposta = await fetch(`http://localhost:8080/api/relatorios/historico?usuarioId=${id}`, {
-      credentials: 'include'
+    const consulta = new AbortController();
+    consultarHistorico(id, consulta.signal).then(dados => {
+      if (!consulta.signal.aborted) setHistoricoRelatorios(dados);
+    }).catch(() => {
+      if (!consulta.signal.aborted) setMensagemRelatorio('Histórico indisponível no momento.');
     });
-    if (!resposta.ok) throw new Error('Falha na consulta ao histórico');
-    setHistoricoRelatorios(await resposta.json());
-  };
-
-  useEffect(() => {
-    buscarHistorico().catch(() => setMensagemRelatorio('Histórico indisponível no momento.'));
+    return () => consulta.abort();
   }, []);
 
   // Consultar não grava nada: somente exibe o relatório do mês escolhido.
@@ -83,7 +91,7 @@ export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
     try {
       const { inicio, fim } = obterDatasDoMes(periodoSelecionado);
       const params = new URLSearchParams({ usuarioId: id, inicio, fim });
-      const resposta = await fetch('http://localhost:8080/api/relatorios/mensal?' + params, {
+      const resposta = await fetch(API_URL + '/api/relatorios/mensal?' + params, {
         credentials: 'include'
       });
       if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
@@ -105,13 +113,13 @@ export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
     try {
       const { inicio, fim } = obterDatasDoMes(periodoSelecionado);
       const params = new URLSearchParams({ usuarioId: id, inicio, fim });
-      const resposta = await fetch('http://localhost:8080/api/relatorios/mensal/arquivar?' + params, {
+      const resposta = await fetch(API_URL + '/api/relatorios/mensal/arquivar?' + params, {
         method: 'POST',
         credentials: 'include',
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
       });
       if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
-      await buscarHistorico();
+      setHistoricoRelatorios(await consultarHistorico(id));
       setMensagemRelatorio('Relatório do mês selecionado salvo no histórico.');
     } catch (erro) {
       console.error('Falha ao salvar relatório mensal:', erro);
@@ -190,7 +198,7 @@ export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
     setMensagemRelatorio('');
     try {
       const resposta = await fetch(
-        'http://localhost:8080/api/relatorios/historico/' + item.idHistorico +
+        API_URL + '/api/relatorios/historico/' + item.idHistorico +
         '?usuarioId=' + encodeURIComponent(usuarioId),
         {
           method: 'DELETE',
@@ -215,7 +223,7 @@ export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
     const id = localStorage.getItem('usuarioId');
     if (!id) return;
     const controller = new AbortController();
-    fetch(`http://localhost:8080/api/relatorios/regra-50-30-20/${id}`, {
+    fetch(`${API_URL}/api/relatorios/regra-50-30-20/${id}`, {
       credentials: 'include',
       signal: controller.signal
     })
@@ -236,7 +244,7 @@ export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
         if (e.name !== 'AbortError') setErroRegra(true);
       });
     return () => controller.abort();
-  }, [transacoes]);
+  }, [transacoes, salarioLiquido]);
 
   const moeda = (valor: number) => valor.toLocaleString('pt-BR', {
     style: 'currency', currency: 'BRL'
@@ -272,6 +280,9 @@ export const Relatorios: React.FC<RelatoriosProps> = ({ transacoes }) => {
   const despesasMesAnterior = transacoesMesAnterior
     .filter(t => t.tipo === 'DESPESA')
     .reduce((acc, t) => acc + t.valor, 0);
+  const receitasMesAnterior = transacoesMesAnterior
+    .filter(t => t.tipo === 'RECEITA')
+    .reduce((acc, t) => acc + t.valor, 0);
 
   // Comparativo percentual (#12)
   const diferencaDespesas = despesasMesAnterior > 0
@@ -301,11 +312,24 @@ const despesasPorCategoria: { [cat: string]: number } = {};
     }))
     .sort((a, b) => b.valor - a.valor);
 
+  const despesasPorEstabelecimento = new Map<string, { nome: string; total: number }>();
+  for (const transacao of transacoesMesAtual) {
+    if (transacao.tipo !== 'DESPESA') continue;
+    const nome = transacao.establishment?.trim() || 'Sem estabelecimento';
+    const chave = nome.toLocaleLowerCase('pt-BR');
+    const grupo = despesasPorEstabelecimento.get(chave);
+    if (grupo) grupo.total += transacao.valor;
+    else despesasPorEstabelecimento.set(chave, { nome, total: transacao.valor });
+  }
+  const rankingEstabelecimentos = [...despesasPorEstabelecimento.values()].sort((a, b) => b.total - a.total);
+  const rendaBase = receitasMesAtual || salarioLiquido;
+  const comprometimento = rendaBase > 0 ? (despesasMesAtual / rendaBase) * 100 : null;
+
   return (
     <div className="space-y-6">
       {/* #12 - Evolução Mensal e Comparativo */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-        <h2 id="relatorios" className="scroll-mt-6 text-lg font-bold text-slate-800 flex items-center gap-2">
+        <h2 id="relatorios" className="scroll-mt-20 text-lg font-bold text-slate-800 flex items-center gap-2">
           <span>📊</span> Evolução Mensal (Mês Atual vs Anterior)
         </h2>
 
@@ -338,7 +362,19 @@ const despesasPorCategoria: { [cat: string]: number } = {};
             <p className="text-xs text-slate-400 mt-2">
               Saldo líquido do mês: R$ {(receitasMesAtual - despesasMesAtual).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
+            <p className="mt-1 text-xs text-slate-600">Mês anterior: {moeda(receitasMesAnterior)}</p>
           </div>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3">
+          <div>
+            <h3 className="text-sm font-semibold text-[#a8093a]">Comprometimento da renda</h3>
+            <p className="text-xs text-slate-600">
+              {receitasMesAtual > 0 ? 'Despesas em relação às receitas lançadas no mês.' : 'Na ausência de receitas, usa o salário líquido cadastrado.'}
+            </p>
+          </div>
+          <p className="text-sm font-bold text-slate-900">
+            {comprometimento === null ? 'Sem renda informada' : comprometimento.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'}
+          </p>
         </div>
       </div>
 
@@ -498,6 +534,20 @@ const despesasPorCategoria: { [cat: string]: number } = {};
           </div>
         )}
       </div>
+      <section aria-labelledby="ranking-estabelecimentos" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 id="ranking-estabelecimentos" className="text-lg font-bold text-slate-800">Gastos por estabelecimento</h2>
+        <p className="text-sm text-slate-600">Despesas registradas no mês atual.</p>
+        {rankingEstabelecimentos.length ? (
+          <dl className="divide-y divide-slate-100">
+            {rankingEstabelecimentos.map(item => (
+              <div key={item.nome} className="flex justify-between gap-3 py-2 text-sm">
+                <dt className="min-w-0 break-words text-slate-700">{item.nome}</dt>
+                <dd className="shrink-0 font-semibold tabular-nums text-slate-900">{moeda(item.total)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : <p className="text-sm text-slate-600">Nenhuma despesa registrada neste mês.</p>}
+      </section>
     </div>
   );
 };

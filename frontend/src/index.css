@@ -1,3 +1,125 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root[data-texto-maior] {
+  font-size: 112.5%;
+}
+
+:root[data-foco-visivel] :focus-visible {
+  outline: 3px solid #0f172a;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* O tema mantém o degradê da marca e troca superfícies, texto e tons dos estados. */
+:root[data-tema-escuro] .bytebank-autenticado {
+  color-scheme: dark;
+  --bb-fundo: #101723;
+  --bb-superficie: #1a2433;
+  --bb-realce: #253348;
+  --bb-borda: #405169;
+  --bb-texto: #f1f5f9;
+  --bb-texto-secundario: #c0cde0;
+}
+
+:root[data-tema-escuro] .bytebank-autenticado.bg-slate-50 { background-color: var(--bb-fundo); color: var(--bb-texto); }
+:root[data-tema-escuro] .bytebank-autenticado .bg-white { background-color: var(--bb-superficie); }
+:root[data-tema-escuro] .bytebank-autenticado :is(.bg-slate-50, .bg-slate-100) { background-color: var(--bb-fundo); }
+:root[data-tema-escuro] .bytebank-autenticado :is(.bg-slate-200, [class~="hover:bg-slate-100"]:hover, [class~="hover:bg-slate-200"]:hover) { background-color: var(--bb-realce); }
+:root[data-tema-escuro] .bytebank-autenticado :is(.border-slate-100, .border-slate-200, .border-slate-300) { border-color: var(--bb-borda); }
+:root[data-tema-escuro] .bytebank-autenticado :is(.divide-slate-100, .divide-slate-200) > :not([hidden]) ~ :not([hidden]) { border-color: var(--bb-borda); }
+:root[data-tema-escuro] .bytebank-autenticado :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--bb-texto); }
+:root[data-tema-escuro] .bytebank-autenticado :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--bb-texto-secundario); }
+:root[data-tema-escuro] .bytebank-autenticado :is(.fill-slate-700, .fill-slate-500) { fill: var(--bb-texto-secundario); }
+:root[data-tema-escuro] .bytebank-autenticado .stroke-slate-200 { stroke: var(--bb-borda); }
+
+:root[data-tema-escuro] .bytebank-autenticado :is(.bg-rose-50, .bg-rose-100, [class~="bg-rose-50/70"], [class~="hover:bg-rose-50"]:hover, [class~="hover:bg-rose-100"]:hover) { background-color: #392231; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.border-rose-100, .border-rose-200) { border-color: #704356; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.text-rose-600, .text-rose-700, .text-rose-800, [class~="text-[#c4003d]"], [class~="text-[#b20b42]"], [class~="text-[#a8093a]"]) { color: #fda4bd; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.bg-red-50, .bg-red-100) { background-color: #3d242d; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.text-red-500, .text-red-600, .text-red-700, .text-red-800) { color: #fca5a5; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.bg-emerald-50, .bg-emerald-100) { background-color: #17382f; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.text-emerald-600, .text-emerald-700, .text-emerald-800) { color: #86efc0; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.bg-amber-50, .bg-amber-100, .bg-orange-100) { background-color: #3d2e20; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-orange-700) { color: #fcd28d; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-violet-50, .bg-violet-100) { background-color: #263351; }
+:root[data-tema-escuro] .bytebank-autenticado :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-indigo-700, .text-violet-700) { color: #c4d4ff; }
+
+:root[data-tema-escuro] .bytebank-autenticado :is(select, input:not([type="checkbox"], [type="radio"])) {
+  background-color: var(--bb-fundo);
+  color: var(--bb-texto);
+}
+
+/* O contraste é uma preferência independente do tema. */
+:root[data-contraste-reforcado] .bytebank-autenticado {
+  --bb-leitura: #111827;
+  --bb-contorno: #52627a;
+}
+
+:root[data-contraste-reforcado][data-tema-escuro] .bytebank-autenticado {
+  --bb-leitura: #fff;
+  --bb-contorno: #a7b8d2;
+}
+
+:root[data-contraste-reforcado] .bytebank-autenticado :is(.text-slate-900, .text-slate-800, .text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) {
+  color: var(--bb-leitura);
+}
+
+:root[data-contraste-reforcado] .bytebank-autenticado :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-rose-100, .border-rose-200) {
+  border-color: var(--bb-contorno);
+}
+
+:root[data-contraste-reforcado] .bytebank-autenticado :is(.fill-slate-700, .fill-slate-500) {
+  fill: var(--bb-leitura);
+}
+
+:root[data-contraste-reforcado] .bytebank-autenticado .stroke-slate-200 {
+  stroke: var(--bb-contorno);
+}
+
+:root[data-contraste-reforcado] .bytebank-autenticado :is(input, select, textarea) {
+  color: var(--bb-leitura);
+  border-color: var(--bb-contorno);
+}
+
+:root[data-contraste-reforcado] .bytebank-autenticado :is(input, textarea)::placeholder {
+  color: var(--bb-leitura);
+  opacity: 1;
+}
+
+:root[data-contraste-reforcado]:not([data-tema-escuro]) .bytebank-autenticado :is(.text-emerald-600, .text-emerald-700) {
+  color: #065f46;
+}
+
+:root[data-contraste-reforcado]:not([data-tema-escuro]) .bytebank-autenticado :is(.text-rose-600, .text-red-500, .text-red-600) {
+  color: #991b1b;
+}
+
+:root[data-espacamento-leitura] .bytebank-autenticado :is(h1, h2, h3, p, li, dt, dd, label, td, th, a, button, summary) {
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+  word-spacing: 0.1em;
+}
+
+:root[data-links-sublinhados] .bytebank-autenticado a[href] {
+  text-decoration: underline;
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.18em;
+}
+
+:root[data-movimento-reduzido] *,
+:root[data-movimento-reduzido] *::before,
+:root[data-movimento-reduzido] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
