@@ -70,10 +70,10 @@ export const Login: React.FC<LoginProps> = ({
 
         setCarregando(false);
         onLoginSuccess();
-      } catch (err: any) {
+      } catch (err) {
         setCarregando(false);
         triggerShake();
-        setErros({ geral: err.message || 'Falha ao autenticar. Verifique o e-mail e a senha.' });
+        setErros({ geral: err instanceof Error ? err.message : 'Falha ao autenticar. Verifique o e-mail e a senha.' });
       }
     } else {
       triggerShake();

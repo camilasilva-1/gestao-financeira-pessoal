@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
 import org.springframework.http.ResponseEntity;
 import jakarta.servlet.http.HttpSession;
 import gestaofinanceira.project.config.SessionOwnershipFilter;
@@ -40,6 +41,15 @@ public class MetaFinanceiraController {
             @RequestBody Map<String, Double> dados) {
         return service.atualizarValorAcumulado(
                 usuarioId, metaId, dados.get("valorAcumulado"));
+    }
+
+    public record DetalhesMeta(String nome, Double valorObjetivo, LocalDate dataDesejada) {}
+
+    @PutMapping("/{metaId}/usuario/{usuarioId}/detalhes")
+    public MetaFinanceira atualizarDetalhes(@PathVariable Integer metaId, @PathVariable Integer usuarioId,
+                                           @RequestBody DetalhesMeta detalhes) {
+        return service.atualizarDetalhes(usuarioId, metaId,
+                detalhes.nome(), detalhes.valorObjetivo(), detalhes.dataDesejada());
     }
 
     @DeleteMapping("/{metaId}/usuario/{usuarioId}")

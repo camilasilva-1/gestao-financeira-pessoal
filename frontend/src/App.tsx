@@ -5,14 +5,19 @@ import { EsqueciSenha } from './components/EsqueciSenha';
 import { Dashboard } from './components/Dashboard';
 import { Transacoes } from './components/Transacoes';
 import { OrcamentosEMetas } from './components/OrcamentosEMetas';
-import { Header } from './components/Header';
-import type { Transacao, Orcamento, OrcamentoAPI, CategoriaAPI } from './types';
+import { PainelAutenticado, SaldoDisponivel } from './components/Header';
+import { MeuPerfil } from './components/MeuPerfil';
+import { Cartoes, ResumoCartoes } from './components/Cartoes';
+import { Configuracoes } from './components/Configuracoes';
+import type { Transacao, Orcamento, OrcamentoAPI, CategoriaAPI, DadosPerfil } from './types';
 import { CATEGORIAS_PADRAO } from './types';
 import { Relatorios } from './components/Relatorios';
 import { ScoreCard } from './components/ScoreCard';
 import { AlertasFinanceiros } from './components/AlertasFinanceiros';
 import { EvolucaoPatrimonio } from './components/EvolucaoPatrimonio';
-import { listarTransacoes } from './Services/api';
+import { API_URL, atualizarPerfil, consultarPerfil, listarTransacoes } from './Services/api';
+import { useLocalizacao } from './Services/navegacao';
+import { aplicarPreferencias, aplicarTema, carregarPreferencias, carregarTemaEscuro } from './Services/acessibilidade';
 
 
 // Formata os valores presentes nas mensagens do backend sem mudar os cálculos.
@@ -37,8 +42,8 @@ function RecomendacoesFinanceiras({ transacoes }: { transacoes: Transacao[] }) {
     let ativo = true;
 
     Promise.all([
-      fetch(`http://localhost:8080/insights/${usuarioId}/recomendacao-investimento`, { credentials: 'include' }),
-      fetch(`http://localhost:8080/insights/${usuarioId}/metas-sugeridas`, { credentials: 'include' })
+      fetch(`${API_URL}/insights/${usuarioId}/recomendacao-investimento`, { credentials: 'include' }),
+      fetch(`${API_URL}/insights/${usuarioId}/metas-sugeridas`, { credentials: 'include' })
     ])
       .then(async ([resposta, respostaMetas]) => {
         if (!resposta.ok || !respostaMetas.ok) throw new Error('Falha ao consultar recomendações');
@@ -58,8 +63,7 @@ function RecomendacoesFinanceiras({ transacoes }: { transacoes: Transacao[] }) {
     return () => { ativo = false; };
   }, [transacoes]);
 
-  const valoresRecomendados = recomendacao?.mensagem.match(/R\$\s*\d+(?:\.\d{1,2})?/g) ?? [];
-  const recomendacaoTemValores = valoresRecomendados.length >= 2;
+  const [investimento, reserva] = recomendacao?.mensagem.match(/R\$\s*\d+(?:\.\d{1,2})?/g) ?? [];
 
   return (
     <section id="recomendacoes" className="scroll-mt-6 rounded-2xl border border-rose-200 bg-rose-50/70 p-6 shadow-sm space-y-3">
@@ -70,16 +74,16 @@ function RecomendacoesFinanceiras({ transacoes }: { transacoes: Transacao[] }) {
         <p className="text-sm text-slate-500">Carregando recomendações...</p>
       ) : (
         <>
-          {recomendacaoTemValores ? (
+          {investimento && reserva ? (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-rose-100 bg-white p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Investimento mensal sugerido</p>
-                <p className="mt-2 text-2xl font-bold text-[#b20b42]">{moedaNaMensagem(valoresRecomendados[0])}</p>
+                <p className="mt-2 text-2xl font-bold text-[#b20b42]">{moedaNaMensagem(investimento)}</p>
                 <p className="mt-1 text-xs text-slate-500">20% das receitas do mês</p>
               </div>
               <div className="rounded-xl border border-rose-100 bg-white p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Reserva de emergência ideal</p>
-                <p className="mt-2 text-2xl font-bold text-[#b20b42]">{moedaNaMensagem(valoresRecomendados[1])}</p>
+                <p className="mt-2 text-2xl font-bold text-[#b20b42]">{moedaNaMensagem(reserva)}</p>
                 <p className="mt-1 text-xs text-slate-500">Equivalente a seis meses de despesas</p>
               </div>
             </div>
@@ -95,24 +99,18 @@ function RecomendacoesFinanceiras({ transacoes }: { transacoes: Transacao[] }) {
                   {metas.find(meta => meta.mensagem.toLowerCase().includes('12 meses'))?.mensagem
                     ?? 'Organize suas metas financeiras de acordo com sua renda.'}
                 </p>
-                <button type="button" onClick={() => {
-                  const destino = document.getElementById('metas');
-                  if (destino) { destino.style.scrollMarginTop = '88px'; destino.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-                }} className="mt-3 text-sm font-semibold text-[#b20b42] hover:underline">
+                <a href="#metas" className="mt-3 inline-block text-sm font-semibold text-[#b20b42] hover:underline">
                   Ir para metas financeiras
-                </button>
+                </a>
               </div>
               <div className="rounded-xl border border-rose-100 bg-white p-4">
                 <p className="text-sm font-semibold text-slate-800">Acompanhe seu orçamento</p>
                 <p className="mt-2 text-sm text-slate-600">
                   Confira os gastos por categoria e ajuste seus limites quando necessário.
                 </p>
-                <button type="button" onClick={() => {
-                  const destino = document.getElementById('orcamentos');
-                  if (destino) { destino.style.scrollMarginTop = '88px'; destino.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-                }} className="mt-3 text-sm font-semibold text-[#b20b42] hover:underline">
+                <a href="#orcamentos" className="mt-3 inline-block text-sm font-semibold text-[#b20b42] hover:underline">
                   Ver orçamentos por categoria
-                </button>
+                </a>
               </div>
             </div>
           </div>
@@ -124,6 +122,10 @@ function RecomendacoesFinanceiras({ transacoes }: { transacoes: Transacao[] }) {
 
 
 function App() {
+  const { hash, pagina } = useLocalizacao();
+  const [preferencias, setPreferencias] = useState(carregarPreferencias);
+  const [temaEscuro, setTemaEscuro] = useState(carregarTemaEscuro);
+  const [revisaoTransacoes, setRevisaoTransacoes] = useState(0);
   // Inicialização inteligente: se houver 'usuarioId' no localStorage, inicia direto em 'app'
   const [telaAtual, setTelaAtual] = useState<'login' | 'cadastro' | 'esqueci-senha' | 'app'>(() => {
     const usuarioSalvo = localStorage.getItem('usuarioId');
@@ -133,34 +135,54 @@ function App() {
   const [verificandoSessao, setVerificandoSessao] = useState(
     Boolean(localStorage.getItem('usuarioId'))
   );
+  const [perfil, setPerfil] = useState<DadosPerfil | null>(null);
+
+  useEffect(() => aplicarPreferencias(preferencias), [preferencias]);
+  useEffect(() => aplicarTema(temaEscuro), [temaEscuro]);
+
+  useEffect(() => {
+    if (telaAtual !== 'app' || verificandoSessao) return;
+    if (pagina !== 'painel') {
+      window.scrollTo({ top: 0 });
+      document.getElementById('conteudo-principal')?.focus({ preventScroll: true });
+    } else if (!hash || hash === '#visao-geral') {
+      window.scrollTo({ top: 0 });
+    } else {
+      document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+    }
+  }, [hash, pagina, telaAtual, verificandoSessao]);
 
   useEffect(() => {
     const usuarioId = localStorage.getItem('usuarioId');
-    if (!usuarioId) return;
+    if (telaAtual !== 'app' || !usuarioId) return;
+    const consulta = new AbortController();
 
-    fetch(`http://localhost:8080/api/usuarios/${usuarioId}`, { credentials: 'include' })
-      .then(resposta => {
+    consultarPerfil(usuarioId, consulta.signal)
+      .then(async resposta => {
         if (resposta.status === 401 || resposta.status === 403) {
           localStorage.removeItem('usuarioId');
           localStorage.removeItem('usuarioNome');
           setTelaAtual('login');
+          setVerificandoSessao(false);
+          return;
         }
+        if (!resposta.ok) throw new Error('Perfil indisponível');
+        const dados: DadosPerfil = await resposta.json();
+        if (!consulta.signal.aborted) setPerfil(dados);
       })
-      .catch(erro => console.error('Não foi possível verificar a sessão:', erro))
-      .finally(() => setVerificandoSessao(false));
-  }, []);
+      .catch(erro => {
+        if (!consulta.signal.aborted) console.error('Não foi possível consultar o perfil:', erro);
+      })
+      .finally(() => { if (!consulta.signal.aborted) setVerificandoSessao(false); });
+    return () => consulta.abort();
+  }, [telaAtual]);
 
   const [transacoes, setTransacoes] = useState<Transacao[]>([]);
 
   const [orcamentos, setOrcamentos] = useState<Orcamento[]>([]);
 
-  const [categorias, setCategorias] = useState<string[]>(CATEGORIAS_PADRAO);
-
-  const adicionarCategoria = (novaCat: string) => {
-    if (!categorias.includes(novaCat)) {
-      setCategorias([...categorias, novaCat]);
-    }
-  };
+  const [carregandoOrcamentos, setCarregandoOrcamentos] = useState(true);
+  const [erroOrcamentos, setErroOrcamentos] = useState(false);
 
 
   const [categoriasAPI, setCategoriasAPI] = useState<CategoriaAPI[]>([]);
@@ -170,24 +192,31 @@ function App() {
     const usuarioId = localStorage.getItem('usuarioId');
     if (!usuarioId) return;
 
+    const consulta = new AbortController();
     listarTransacoes(Number(usuarioId)).then((dados) => {
-      if (!Array.isArray(dados)) return;
+      if (consulta.signal.aborted || !Array.isArray(dados)) return;
       setTransacoes(dados.map((t) => ({
         id: String(t.idTransacao ?? t.id),
         descricao: t.descricao,
         valor: Number(t.valor),
-        data: t.dataTransacao ?? t.data,
+        data: t.dataTransacao ?? t.data ?? '',
         tipo: t.tipo,
         categoria: typeof t.categoria === 'object' ? t.categoria?.nome : t.categoria,
         establishment: t.estabelecimento,
         recorrente: t.recorrencia
       })));
-    }).catch((erro) => console.error('Erro ao carregar transações:', erro));
+    }).catch((erro) => { if (!consulta.signal.aborted) console.error('Erro ao carregar transações:', erro); });
+    return () => consulta.abort();
+  }, [telaAtual, revisaoTransacoes]);
 
-    fetch('http://localhost:8080/categorias', { credentials: 'include' })
+  useEffect(() => {
+    if (telaAtual !== 'app') return;
+    const consulta = new AbortController();
+    fetch(API_URL + '/categorias', { credentials: 'include', signal: consulta.signal })
       .then((r) => { if (!r.ok) throw new Error('Categorias'); return r.json(); })
-      .then((dados: CategoriaAPI[]) => setCategoriasAPI(dados))
-      .catch((erro) => console.error('Erro ao carregar categorias:', erro));
+      .then((dados: CategoriaAPI[]) => { if (!consulta.signal.aborted) setCategoriasAPI(dados); })
+      .catch((erro) => { if (!consulta.signal.aborted) console.error('Erro ao carregar categorias:', erro); });
+    return () => consulta.abort();
   }, [telaAtual]);
 
   useEffect(() => {
@@ -195,14 +224,15 @@ function App() {
     const usuarioId = localStorage.getItem('usuarioId');
     if (!usuarioId) return;
 
-    fetch(`http://localhost:8080/orcamentos/usuario/${usuarioId}`, { credentials: 'include' })
+    const consulta = new AbortController();
+    fetch(`${API_URL}/orcamentos/usuario/${usuarioId}`, { credentials: 'include', signal: consulta.signal })
       .then(async (r) => {
         if (!r.ok) throw new Error('Orçamentos');
         const dados: OrcamentoAPI[] = await r.json();
         return Promise.all(dados.map(async (orcamento) => {
           const gastoResp = await fetch(
-            `http://localhost:8080/orcamentos/${orcamento.idOrcamento}/gasto`,
-            { credentials: 'include' }
+            `${API_URL}/orcamentos/${orcamento.idOrcamento}/gasto`,
+            { credentials: 'include', signal: consulta.signal }
           );
           if (!gastoResp.ok) throw new Error('Gasto do orçamento');
           const gasto = await gastoResp.json();
@@ -214,8 +244,15 @@ function App() {
           };
         }));
       })
-      .then(setOrcamentos)
-      .catch((erro) => console.error('Erro ao carregar orçamentos:', erro));
+      .then(dados => {
+        if (!consulta.signal.aborted) {
+          setOrcamentos(dados);
+          setErroOrcamentos(false);
+        }
+      })
+      .catch(() => { if (!consulta.signal.aborted) setErroOrcamentos(true); })
+      .finally(() => { if (!consulta.signal.aborted) setCarregandoOrcamentos(false); });
+    return () => consulta.abort();
   }, [telaAtual, transacoes]);
 
   // Função para fazer logout e limpar a sessão salva no navegador
@@ -223,12 +260,24 @@ function App() {
     localStorage.removeItem('usuarioId');
     localStorage.removeItem('usuarioNome');
     setTransacoes([]);
+    setOrcamentos([]);
+    setCarregandoOrcamentos(true);
+    setErroOrcamentos(false);
+    setPerfil(null);
     setTelaAtual('login');
-    fetch('http://localhost:8080/api/usuarios/logout', {
+    fetch(API_URL + '/api/usuarios/logout', {
       method: 'POST',
       credentials: 'include',
       headers: { 'X-Requested-With': 'XMLHttpRequest' }
     }).catch(erro => console.error('Erro ao encerrar sessão:', erro));
+  };
+
+  const salvarPerfil = async (nome: string, salarioLiquido: number | null) => {
+    if (!perfil) throw new Error('Entre novamente para alterar o perfil.');
+    const salvo = await atualizarPerfil(perfil.idUsuario, nome, salarioLiquido);
+    if (localStorage.getItem('usuarioId') !== String(perfil.idUsuario)) return;
+    localStorage.setItem('usuarioNome', salvo.nome);
+    setPerfil(salvo);
   };
 
   // Cálculo dinâmico do saldo para o Header em degradê
@@ -266,56 +315,43 @@ function App() {
     );
   }
 
-  // Renderização do sistema principal quando autenticado ('app')
+  const nome = perfil?.nome || localStorage.getItem('usuarioNome') || 'Usuário';
+  const primeiroNome = nome.trim().split(/\s+/)[0];
+  const salarioLiquido = perfil?.salarioLiquido ?? 0;
+
   return (
-    <div className="min-h-screen bg-slate-50 pb-12">
-      {/* Header em degradê com Logout que limpa a sessão */}
-      <Header 
-        saldoTotal={saldoTotal} 
-        onLogout={handleLogout} 
-      />
-
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 -mt-6">
-       <main className="space-y-6">
-          {/* 1. Cards de Indicadores */}
-          <div id="visao-geral" className="scroll-mt-6"><Dashboard transacoes={transacoes} /></div>
-
-          {/* 2. Faixa do Score Financeiro */}
-          <div id="score" className="scroll-mt-6"><ScoreCard atualizarGatilho={transacoes} /></div>
-
-          {/* 3. Diagnósticos de Queda de Renda e Reserva de Emergência */}
-          <div id="alertas" className="scroll-mt-6"><AlertasFinanceiros atualizarGatilho={transacoes} /></div>
-
-          {/* 4. Evolução do Patrimônio */}
-          <div id="patrimonio" className="scroll-mt-6"><EvolucaoPatrimonio transacoes={transacoes} /></div>
-
-          {/* Recomendações e metas sugeridas do TakeOff 3.8 */}
-          <RecomendacoesFinanceiras transacoes={transacoes} />
-
-          {/* 5. Evolução Mensal e Ranking */}
-          <Relatorios transacoes={transacoes} />
-
-          {/* 6. Nova Transação e Histórico */}
-          <Transacoes 
-            transacoes={transacoes} 
-            setTransacoes={setTransacoes} 
-            categorias={categorias}
-            categoriasAPI={categoriasAPI}
-            adicionarCategoria={adicionarCategoria}
-          />
-          
-         
-         {/* 7. Orçamentos e Metas */}
-          <OrcamentosEMetas 
-            transacoes={transacoes} 
-            orcamentos={orcamentos} 
-            setOrcamentos={setOrcamentos} 
-            categorias={categorias}
-            categoriasAPI={categoriasAPI}
-          />
-        </main>
-      </div>
-    </div>
+    <PainelAutenticado nome={nome} pagina={pagina} onLogout={handleLogout}
+      temaEscuro={temaEscuro} onAlternarTema={() => setTemaEscuro(atual => !atual)}>
+      {pagina === 'perfil' && <MeuPerfil perfil={perfil} preferencias={preferencias} temaEscuro={temaEscuro} onSave={salvarPerfil} />}
+      {pagina === 'configuracoes' && <Configuracoes preferencias={preferencias} onAlterar={setPreferencias} />}
+      {pagina === 'cartoes' && <Cartoes categorias={categoriasAPI}
+        onDespesaSalva={() => setRevisaoTransacoes(valor => valor + 1)} />}
+      {pagina === 'painel' && (
+        <>
+          <section id="visao-geral" aria-labelledby="titulo-inicio" className="scroll-mt-24 space-y-4">
+            <SaldoDisponivel valor={saldoTotal} ocultarAoAbrir={preferencias.ocultarSaldo} />
+            <h1 id="titulo-inicio" className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Olá, {primeiroNome}!</h1>
+            <Dashboard transacoes={transacoes} salarioLiquido={salarioLiquido} />
+            <div className="grid gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+              <div id="patrimonio" className="min-w-0 scroll-mt-24"><EvolucaoPatrimonio transacoes={transacoes} /></div>
+              <div className="flex min-w-0 flex-col gap-3">
+                <div id="score" className="scroll-mt-20"><ScoreCard atualizarGatilho={transacoes} /></div>
+                <AlertasFinanceiros atualizarGatilho={transacoes} orcamentos={orcamentos} />
+              </div>
+            </div>
+            <RecomendacoesFinanceiras transacoes={transacoes} />
+            <ResumoCartoes />
+          </section>
+          <section id="transacoes" aria-labelledby="titulo-transacoes" className="scroll-mt-24">
+            <Transacoes transacoes={transacoes} setTransacoes={setTransacoes} categorias={CATEGORIAS_PADRAO}
+              categoriasAPI={categoriasAPI} />
+          </section>
+          <OrcamentosEMetas orcamentos={orcamentos} setOrcamentos={setOrcamentos} categoriasAPI={categoriasAPI}
+            carregandoOrcamentos={carregandoOrcamentos} erroOrcamentos={erroOrcamentos} />
+          <Relatorios transacoes={transacoes} salarioLiquido={salarioLiquido} />
+        </>
+      )}
+    </PainelAutenticado>
   );
 }
 

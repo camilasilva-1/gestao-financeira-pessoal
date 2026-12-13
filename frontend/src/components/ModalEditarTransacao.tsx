@@ -1,162 +1,90 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import type { Transacao } from '../types';
+import { DialogoFormulario } from './DialogoFormulario';
 
 interface ModalEditarTransacaoProps {
-  transacao: Transacao | null;
-  isOpen: boolean;
+  transacao: Transacao;
   onClose: () => void;
-  onSave: (transacaoAtualizada: Transacao) => void;
+  onSave: (transacaoAtualizada: Transacao) => Promise<void>;
   categorias: string[];
 }
 
-export const ModalEditarTransacao: React.FC<ModalEditarTransacaoProps> = ({
-  transacao,
-  isOpen,
-  onClose,
-  onSave,
-  categorias
-}) => {
-  const [descricao, setDescricao] = useState('');
-  const [valor, setValor] = useState('');
-  const [data, setData] = useState('');
-  const [tipo, setTipo] = useState<'RECEITA' | 'DESPESA'>('DESPESA');
-  const [categoria, setCategoria] = useState('');
-  const [establishment, setEstablishment] = useState('');
-  const [recorrente, setRecorrente] = useState(false);
+const campo = 'mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 focus-visible:outline-[#c4003d]';
 
-  useEffect(() => {
-    if (transacao) {
-      setDescricao(transacao.descricao);
-      setValor(transacao.valor.toString());
-      setData(transacao.data);
-      setTipo(transacao.tipo);
-      setCategoria(transacao.categoria ?? '');
-      setEstablishment(transacao.establishment || '');
-      setRecorrente(transacao.recorrente ?? false);
+export function ModalEditarTransacao({ transacao, onClose, onSave, categorias }: ModalEditarTransacaoProps) {
+  const [form, setForm] = useState({ ...transacao, valor: String(transacao.valor) });
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const salvar = async (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    if (salvando) return;
+    const dialogo = evento.currentTarget.closest('dialog');
+    setErro('');
+    const valor = Number(form.valor);
+    if (!form.descricao.trim() || !Number.isFinite(valor) || valor <= 0 || !form.data
+        || (form.tipo === 'DESPESA' && !form.categoria)) {
+      setErro('Confira a descrição, o valor, a data e a categoria da despesa.');
+      return;
     }
-  }, [transacao, categorias]);
 
-  if (!isOpen || !transacao) return null;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!descricao.trim() || !valor || Number(valor) <= 0 || !data || (tipo === 'DESPESA' && !categoria)) return;
-
-    onSave({
-      ...transacao,
-      descricao,
-      valor: parseFloat(valor),
-      data,
-      tipo,
-      categoria,
-      establishment: establishment.trim() ? establishment.trim() : undefined,
-      recorrente
-    });
+    setSalvando(true);
+    try {
+      await onSave({ ...form, descricao: form.descricao.trim(), valor, establishment: form.establishment?.trim() || undefined });
+      dialogo?.close();
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar a transação.');
+    } finally {
+      setSalvando(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-xl shadow-lg max-w-md w-full p-6 space-y-4">
-        <div className="flex justify-between items-center border-b pb-3">
-          <h2 className="text-lg font-bold text-slate-800">Editar Transação</h2>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Descrição</label>
-            <input
-              type="text"
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              className="w-full border rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Valor (R$)</label>
-              <input
-                type="number"
-                step="0.01"
-                value={valor}
-                onChange={(e) => setValor(e.target.value)}
-                className="w-full border rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Data</label>
-              <input
-                type="date"
-                value={data}
-                onChange={(e) => setData(e.target.value)}
-                className="w-full border rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Tipo</label>
-              <select
-                value={tipo}
-                onChange={(e) => setTipo(e.target.value as 'RECEITA' | 'DESPESA')}
-                className="w-full border rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-              >
-                <option value="RECEITA">Receita</option>
-                <option value="DESPESA">Despesa</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
-              <select
-                value={categoria}
-                onChange={(e) => setCategoria(e.target.value)}
-                className="w-full border rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-              >
-                <option value="">{tipo === 'RECEITA' ? 'Sem categoria' : 'Selecione uma categoria'}</option>
-                {categorias.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Estabelecimento (Opcional)</label>
-            <input
-              type="text"
-              value={establishment}
-              onChange={(e) => setEstablishment(e.target.value)}
-              className="w-full border rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-sm text-slate-600">
-            <input type="checkbox" checked={recorrente} onChange={e => setRecorrente(e.target.checked)} />
-            Transação recorrente
+    <DialogoFormulario titulo="Editar transação" onClose={onClose} ocupado={salvando}>
+      <form onSubmit={salvar} className="space-y-3">
+        <label className="block text-sm font-medium">Descrição
+          <input required className={campo} value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm font-medium">Valor (R$)
+            <input type="number" min="0.01" step="0.01" required className={campo} value={form.valor}
+              onChange={e => setForm({ ...form, valor: e.target.value })} />
           </label>
-
-          <div className="flex justify-end space-x-2 pt-3 border-t">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border text-slate-600 text-sm rounded-lg hover:bg-slate-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-lg hover:bg-red-700"
-            >
-              Salvar Alterações
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          <label className="block text-sm font-medium">Data
+            <input type="date" required className={campo} value={form.data} onChange={e => setForm({ ...form, data: e.target.value })} />
+          </label>
+          <label className="block text-sm font-medium">Tipo
+            <select className={campo} value={form.tipo}
+              onChange={e => setForm({ ...form, tipo: e.target.value === 'RECEITA' ? 'RECEITA' : 'DESPESA' })}>
+              <option value="RECEITA">Receita</option><option value="DESPESA">Despesa</option>
+            </select>
+          </label>
+          <label className="block text-sm font-medium">Categoria
+            <select className={campo} required={form.tipo === 'DESPESA'} value={form.categoria ?? ''}
+              onChange={e => setForm({ ...form, categoria: e.target.value })}>
+              <option value="">{form.tipo === 'RECEITA' ? 'Sem categoria' : 'Selecione uma categoria'}</option>
+              {categorias.map(cat => <option key={cat}>{cat}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="block text-sm font-medium">Estabelecimento · opcional
+          <input className={campo} value={form.establishment ?? ''} onChange={e => setForm({ ...form, establishment: e.target.value })} />
+        </label>
+        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={form.recorrente ?? false} onChange={e => setForm({ ...form, recorrente: e.target.checked })} />
+          Transação recorrente
+        </label>
+        {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <button type="button" onClick={e => e.currentTarget.closest('dialog')?.close()} disabled={salvando}
+            className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60">Cancelar</button>
+          <button type="submit" disabled={salvando}
+            className="rounded-xl bg-[#c4003d] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#a00032] disabled:opacity-60">
+            {salvando ? 'Salvando…' : 'Salvar alterações'}
+          </button>
+        </div>
+      </form>
+    </DialogoFormulario>
   );
-};
+}

@@ -60,10 +60,10 @@ export const Cadastro: React.FC<CadastroProps> = ({ onCadastroSuccess, onNavigat
         setCarregando(false);
         // 2. Notifica o componente pai sobre o sucesso do cadastro
         onCadastroSuccess();
-      } catch (err: any) {
+      } catch (err) {
         setCarregando(false);
         setErros({ 
-          geral: err.message || 'Erro ao cadastrar usuário. Verifique se o e-mail já está em uso.' 
+          geral: err instanceof Error ? err.message : 'Erro ao cadastrar usuário. Verifique se o e-mail já está em uso.'
         });
       }
     }

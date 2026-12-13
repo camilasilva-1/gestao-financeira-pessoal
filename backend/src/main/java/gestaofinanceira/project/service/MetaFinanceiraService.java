@@ -6,6 +6,7 @@ import gestaofinanceira.project.model.Usuario;
 import gestaofinanceira.project.repository.MetaFinanceiraRepository;
 import gestaofinanceira.project.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -60,6 +61,7 @@ public class MetaFinanceiraService {
 
 
     // Atualiza apenas o valor guardado; os demais campos permanecem os mesmos.
+    @Transactional
     public MetaFinanceira atualizarValorAcumulado(Integer usuarioId, Integer metaId, Double valor) {
         MetaFinanceira meta = buscarMetaDoUsuario(usuarioId, metaId);
         if (valor == null || !Double.isFinite(valor) || valor < 0) {
@@ -70,6 +72,22 @@ public class MetaFinanceiraService {
         return metaRepository.save(meta);
     }
 
+    @Transactional
+    public MetaFinanceira atualizarDetalhes(Integer usuarioId, Integer metaId,
+                                            String nome, Double objetivo, LocalDate dataDesejada) {
+        MetaFinanceira meta = buscarMetaDoUsuario(usuarioId, metaId);
+        if (nome == null || nome.isBlank() || nome.strip().length() > 255) {
+            throw new IllegalArgumentException("Informe um nome de até 255 caracteres");
+        }
+        // Alterar a meta mantém o que foi guardado e recalcula os indicadores.
+        meta.setNome(nome.strip());
+        meta.setValorObjetivo(objetivo);
+        meta.setDataDesejada(dataDesejada);
+        atualizarIndicadores(meta);
+        return metaRepository.save(meta);
+    }
+
+    @Transactional
     public void excluirMeta(Integer usuarioId, Integer metaId) {
         MetaFinanceira meta = buscarMetaDoUsuario(usuarioId, metaId);
         metaRepository.delete(meta);

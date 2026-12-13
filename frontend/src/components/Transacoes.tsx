@@ -1,26 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import type { Transacao, CategoriaAPI } from '../types';
 import { ModalEditarTransacao } from './ModalEditarTransacao';
-import { cadastrarTransacao, listarTransacoes } from '../Services/api';
-
-type TransacaoRecebida = {
-  idTransacao?: number;
-  id?: string | number;
-  descricao: string;
-  valor: number | string;
-  dataTransacao?: string;
-  data?: string;
-  tipo: Transacao['tipo'];
-  categoria?: { nome: string } | string | null;
-  estabelecimento?: string | null;
-  recorrencia?: boolean | null;
-};
+import { API_URL, cadastrarTransacao } from '../Services/api';
+import { DialogoFormulario } from './DialogoFormulario';
+import { MenuAcoes } from './MenuAcoes';
 
 interface TransacoesProps {
   transacoes: Transacao[];
   setTransacoes: React.Dispatch<React.SetStateAction<Transacao[]>>;
   categorias: string[];
-  adicionarCategoria: (novaCat: string) => void;
   categoriasAPI: CategoriaAPI[];
 }
 
@@ -34,9 +22,7 @@ export const Transacoes: React.FC<TransacoesProps> = ({
   const [valor, setValor] = useState('');
   const [data, setData] = useState('');
   const [tipo, setTipo] = useState<'RECEITA' | 'DESPESA'>('RECEITA');
-  const [categoria, setCategoria] = useState<string>(
-    categorias && categorias.length > 0 ? categorias[0] : 'Alimentação'
-  );
+  const [categoria, setCategoria] = useState('');
   const [establishment, setEstablishment] = useState('');
   const [recorrente, setRecorrente] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -54,53 +40,29 @@ export const Transacoes: React.FC<TransacoesProps> = ({
 
   // Modal de Edição
   const [transacaoParaEditar, setTransacaoParaEditar] = useState<Transacao | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  // 1. Busca as transações reais cadastradas no MySQL via Spring Boot
-  useEffect(() => {
-    const usuarioIdSalvo = localStorage.getItem('usuarioId');
-    if (usuarioIdSalvo) {
-      const idNum = parseInt(usuarioIdSalvo, 10);
-      listarTransacoes(idNum)
-        .then((dados) => {
-          if (Array.isArray(dados)) {
-            // Mapeia o retorno da API para a estrutura do Front-end
-            const formatadas: Transacao[] = dados.map((t: TransacaoRecebida) => ({
-              id: String(t.idTransacao ?? t.id),
-              descricao: t.descricao,
-              valor: typeof t.valor === 'number' ? t.valor : parseFloat(t.valor),
-              data: t.dataTransacao ?? t.data ?? '',
-              tipo: t.tipo,
-              categoria: typeof t.categoria === 'string' ? t.categoria : t.categoria?.nome,
-              establishment: t.estabelecimento ?? undefined,
-              recorrente: Boolean(t.recorrencia)
-            }));
-            setTransacoes(formatadas);
-          }
-        })
-        .catch((err) => console.error('Erro ao carregar transações:', err));
-    }
-  }, [setTransacoes]);
-
-  const categoriaEfetiva =
-    categorias.length > 0 && !categorias.includes(categoria)
-      ? categorias[0]
-      : categoria;
+  const [novoAberto, setNovoAberto] = useState(false);
+  const [erroCadastro, setErroCadastro] = useState('');
 
   // 2. Salva a nova transação chamando o Spring Boot (POST)
   const handleNovaTransacao = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!descricao || !valor || !data) return;
+    if (carregando) return;
+    const janela = e.currentTarget.closest('dialog');
+    setErroCadastro('');
+    if (!descricao.trim() || !Number.isFinite(Number(valor)) || Number(valor) <= 0 || !data) {
+      setErroCadastro('Informe uma descrição, uma data e um valor maior que zero.');
+      return;
+    }
 
     const usuarioIdSalvo = localStorage.getItem('usuarioId');
     if (!usuarioIdSalvo) {
-      alert('Faça login novamente.');
+      setErroCadastro('Faça login novamente.');
       return;
     }
     const usuarioIdNum = parseInt(usuarioIdSalvo, 10);
-    const categoriaSelecionada = categoriasAPI.find(c => c.nome === categoriaEfetiva);
+    const categoriaSelecionada = categoriasAPI.find(c => c.nome === categoria);
     if (tipo === 'DESPESA' && !categoriaSelecionada) {
-      alert('Selecione uma categoria válida.');
+      setErroCadastro('Selecione uma categoria válida para a despesa.');
       return;
     }
 
@@ -132,7 +94,7 @@ export const Transacoes: React.FC<TransacoesProps> = ({
         recorrente: Boolean(res.recorrencia)
       };
 
-      setTransacoes([nova, ...transacoes]);
+      setTransacoes(atuais => [nova, ...atuais]);
 
       // Limpa os campos do formulário
       setDescricao('');
@@ -140,9 +102,11 @@ export const Transacoes: React.FC<TransacoesProps> = ({
       setEstablishment('');
       setRecorrente(false);
       setData('');
+      setCategoria('');
+      janela?.close();
     } catch (err) {
       console.error('Erro ao cadastrar transação:', err);
-      alert('Não foi possível salvar a transação. Verifique se o servidor Back-end está rodando.');
+      setErroCadastro('Não foi possível salvar a transação. Confira os dados e tente novamente.');
     } finally {
       setCarregando(false);
     }
@@ -158,7 +122,7 @@ export const Transacoes: React.FC<TransacoesProps> = ({
           return;
         }
 
-        const resposta = await fetch(`http://localhost:8080/api/transacoes/${id}/usuario/${usuarioId}`, {
+        const resposta = await fetch(`${API_URL}/api/transacoes/${id}/usuario/${usuarioId}`, {
           method: 'DELETE',
           credentials: 'include',
           headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -177,22 +141,17 @@ export const Transacoes: React.FC<TransacoesProps> = ({
 
   const handleAbrirEditar = (t: Transacao) => {
     setTransacaoParaEditar(t);
-    setIsModalOpen(true);
   };
 
   const handleSalvarEdicao = async (transacaoAtualizada: Transacao) => {
     const usuarioId = localStorage.getItem('usuarioId');
-    if (!usuarioId) {
-      alert('Faça login novamente.');
-      return;
-    }
+    if (!usuarioId) throw new Error('Faça login novamente.');
     const categoriaSelecionada = categoriasAPI.find(c => c.nome === transacaoAtualizada.categoria);
     if (transacaoAtualizada.tipo === 'DESPESA' && !categoriaSelecionada) {
-      alert('Selecione uma categoria válida.');
-      return;
+      throw new Error('Selecione uma categoria válida para a despesa.');
     }
     try {
-      const resposta = await fetch(`http://localhost:8080/api/transacoes/${transacaoAtualizada.id}/usuario/${usuarioId}`, {
+      const resposta = await fetch(`${API_URL}/api/transacoes/${transacaoAtualizada.id}/usuario/${usuarioId}`, {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -218,11 +177,9 @@ export const Transacoes: React.FC<TransacoesProps> = ({
         establishment: salva.estabelecimento,
         recorrente: Boolean(salva.recorrencia)
       } : t));
-      setIsModalOpen(false);
-      setTransacaoParaEditar(null);
     } catch (erro) {
       console.error('Erro ao editar transação:', erro);
-      alert('Não foi possível salvar a edição.');
+      throw new Error('Não foi possível salvar a edição.', { cause: erro });
     }
   };
 
@@ -263,18 +220,27 @@ export const Transacoes: React.FC<TransacoesProps> = ({
     const bateRecorrencia = filtroRecorrencia === 'TODOS' || (filtroRecorrencia === 'SIM' ? Boolean(t.recorrente) : !t.recorrente);
 
     return bateTexto && bateTipo && bateCat && batePeriodo && bateDataInicial && bateDataFinal && bateEstabelecimento && bateRecorrencia;
-  });
+  }).sort((a, b) => b.data.localeCompare(a.data));
 
   return (
     <div className="space-y-6">
-      {/* Formulário de Nova Transação */}
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-        <h2 id="nova-transacao" className="scroll-mt-6 text-lg font-bold text-slate-800">Nova Transação</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="titulo-transacoes" className="text-lg font-bold text-slate-800">Transações</h2>
+          <p className="text-sm text-slate-600">Consulte e organize suas entradas e saídas.</p>
+        </div>
+        <button type="button" onClick={() => { setErroCadastro(''); setNovoAberto(true); }}
+          className="rounded-xl bg-[#c4003d] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#a00032] focus-visible:outline focus-visible:outline-offset-2 focus-visible:outline-[#c4003d]">
+          + Nova transação
+        </button>
+      </div>
+      {novoAberto && <DialogoFormulario titulo="Nova transação" onClose={() => setNovoAberto(false)} ocupado={carregando}>
         <form onSubmit={handleNovaTransacao} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Descrição *</label>
+              <label htmlFor="nova-descricao" className="block text-xs font-semibold text-slate-600 mb-1">Descrição *</label>
               <input
+                id="nova-descricao"
                 type="text"
                 placeholder="Ex: Ração do cachorro, Almoço"
                 value={descricao}
@@ -284,9 +250,11 @@ export const Transacoes: React.FC<TransacoesProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Valor (R$) *</label>
+              <label htmlFor="novo-valor" className="block text-xs font-semibold text-slate-600 mb-1">Valor (R$) *</label>
               <input
+                id="novo-valor"
                 type="number"
+                min="0.01"
                 step="0.01"
                 placeholder="0,00"
                 value={valor}
@@ -296,8 +264,9 @@ export const Transacoes: React.FC<TransacoesProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Data *</label>
+              <label htmlFor="nova-data" className="block text-xs font-semibold text-slate-600 mb-1">Data *</label>
               <input
+                id="nova-data"
                 type="date"
                 value={data}
                 onChange={(e) => setData(e.target.value)}
@@ -309,8 +278,9 @@ export const Transacoes: React.FC<TransacoesProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Tipo *</label>
+              <label htmlFor="novo-tipo" className="block text-xs font-semibold text-slate-600 mb-1">Tipo *</label>
               <select
+                id="novo-tipo"
                 value={tipo}
                 onChange={(e) => setTipo(e.target.value as 'RECEITA' | 'DESPESA')}
                 className="w-full border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -320,20 +290,24 @@ export const Transacoes: React.FC<TransacoesProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
+              <label htmlFor="nova-categoria" className="block text-xs font-semibold text-slate-600 mb-1">Categoria</label>
               <select
-                value={categoriaEfetiva}
+                id="nova-categoria"
+                required={tipo === 'DESPESA'}
+                value={categoria}
                 onChange={(e) => setCategoria(e.target.value)}
                 className="w-full border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
               >
+                <option value="">{tipo === 'RECEITA' ? 'Sem categoria' : 'Selecione uma categoria'}</option>
                 {categorias.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Estabelecimento</label>
+              <label htmlFor="novo-estabelecimento" className="block text-xs font-semibold text-slate-600 mb-1">Estabelecimento</label>
               <input
+                id="novo-estabelecimento"
                 type="text"
                 placeholder="Ex: Petz, McDonald's"
                 value={establishment}
@@ -347,17 +321,20 @@ export const Transacoes: React.FC<TransacoesProps> = ({
             <input type="checkbox" checked={recorrente} onChange={e => setRecorrente(e.target.checked)} />
             Transação recorrente
           </label>
-          <div className="flex justify-end">
+          {erroCadastro && <p role="alert" className="text-sm text-red-700">{erroCadastro}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" disabled={carregando} onClick={e => e.currentTarget.closest('dialog')?.close()}
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Cancelar</button>
             <button
               type="submit"
               disabled={carregando}
-              className="w-full bg-gradient-to-r from-[#c4003d] to-[#e60039] text-white font-bold py-3 rounded-xl shadow-md hover:opacity-95 transition-all duration-200 cursor-pointer text-sm disabled:opacity-50"
+              className="rounded-xl bg-gradient-to-r from-[#c4003d] to-[#e60039] px-4 py-3 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
             >
               {carregando ? 'Salvando...' : 'Salvar Transação'}
             </button>
           </div>
         </form>
-      </div>
+      </DialogoFormulario>}
 
       {/* Histórico com Barra de Filtros */}
       <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-2">
@@ -444,8 +421,8 @@ export const Transacoes: React.FC<TransacoesProps> = ({
             <thead>
               <tr className="text-slate-500 border-b text-xs uppercase tracking-wider">
                 <th className="pb-3 font-semibold">Descrição</th>
-                <th className="pb-3 font-semibold">Categoria</th>
-                <th className="pb-3 font-semibold">Data</th>
+                <th className="hidden pb-3 font-semibold sm:table-cell">Categoria</th>
+                <th className="hidden pb-3 font-semibold sm:table-cell">Data</th>
                 <th className="pb-3 font-semibold text-right">Valor</th>
                 <th className="pb-3 font-semibold text-center">Ações</th>
               </tr>
@@ -460,34 +437,27 @@ export const Transacoes: React.FC<TransacoesProps> = ({
               ) : (
                 transacoesFiltradas.map((t) => (
                   <tr key={t.id} className="hover:bg-slate-50/80 transition">
-                    <td className="py-3 font-medium text-slate-800">
+                    <td className="break-words py-3 pr-2 font-medium text-slate-800">
                       {t.descricao}
                       {t.establishment && (
                         <span className="block text-xs text-slate-400 font-normal">{t.establishment}</span>
                       )}
+                      <span className="block text-xs text-slate-600 sm:hidden">{t.categoria || 'Sem categoria'} · {t.data.split('-').reverse().join('/')}</span>
                     </td>
-                    <td className="py-3">
+                    <td className="hidden py-3 sm:table-cell">
                       <span className="px-2.5 py-1 text-xs rounded-full bg-slate-100 text-slate-600">
-                        {t.categoria}
+                        {t.categoria || 'Sem categoria'}
                       </span>
                     </td>
-                    <td className="py-3 text-slate-500 text-xs">{t.data}</td>
+                    <td className="hidden py-3 text-xs text-slate-500 sm:table-cell">{t.data.split('-').reverse().join('/')}</td>
                     <td className={`py-3 text-right font-bold ${t.tipo === 'RECEITA' ? 'text-emerald-600' : 'text-red-600'}`}>
                       {t.tipo === 'RECEITA' ? '+' : '-'} R$ {t.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td className="py-3 text-center space-x-2">
-                      <button
-                        onClick={() => handleAbrirEditar(t)}
-                        className="text-xs text-blue-600 hover:text-blue-800 font-medium"
-                      >
-                        Editar
-                      </button>
-                      <button
-                        onClick={() => handleExcluir(t.id)}
-                        className="text-xs text-slate-400 hover:text-red-600 font-medium"
-                      >
-                        Excluir
-                      </button>
+                    <td className="py-3">
+                      <MenuAcoes rotulo={'Ações de ' + t.descricao} itens={[
+                        { texto: 'Editar transação', executar: () => handleAbrirEditar(t) },
+                        { texto: 'Excluir transação', perigo: true, executar: () => { void handleExcluir(t.id); } },
+                      ]} />
                     </td>
                   </tr>
                 ))
@@ -497,13 +467,13 @@ export const Transacoes: React.FC<TransacoesProps> = ({
         </div>
       </div>
 
-      <ModalEditarTransacao
+      {transacaoParaEditar && <ModalEditarTransacao
+        key={transacaoParaEditar.id}
         transacao={transacaoParaEditar}
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => setTransacaoParaEditar(null)}
         onSave={handleSalvarEdicao}
         categorias={categorias}
-      />
+      />}
     </div>
   );
 };

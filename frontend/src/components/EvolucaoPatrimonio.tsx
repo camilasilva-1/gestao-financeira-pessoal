@@ -124,15 +124,15 @@ export function EvolucaoPatrimonio({ transacoes }: EvolucaoPatrimonioProps) {
       : '';
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+    <section className="grafico-patrimonio flex h-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       {/* Cabeçalho */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4 rounded-xl border border-rose-100 bg-rose-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-700">
             <Landmark className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-800">
+            <h2 className="text-lg font-bold text-[#a8093a]">
               Evolução do Patrimônio
             </h2>
             <p className="text-xs text-slate-500">
@@ -180,15 +180,15 @@ export function EvolucaoPatrimonio({ transacoes }: EvolucaoPatrimonioProps) {
 
       {/* Gráfico */}
       {seriePatrimonio.length === 0 ? (
-        <div className="text-center py-8 text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+        <div className="grid min-h-28 flex-1 place-items-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-6 text-center text-sm text-slate-500">
           Cadastre transações para visualizar a evolução histórica do seu patrimônio.
         </div>
       ) : (
         <>
-          <div className="w-full overflow-x-auto">
+          <div className="flex min-h-40 w-full flex-1 items-center overflow-x-auto">
             <svg
               viewBox={`0 0 ${larguraSvg} ${alturaSvg}`}
-              className="w-full h-48 overflow-visible"
+              className="h-auto max-h-64 w-full overflow-visible"
             >
               <defs>
                 <linearGradient id="gradPatrimonio" x1="0" y1="0" x2="0" y2="1">
@@ -203,7 +203,7 @@ export function EvolucaoPatrimonio({ transacoes }: EvolucaoPatrimonioProps) {
                 y1={alturaSvg - paddingY}
                 x2={larguraSvg - paddingX}
                 y2={alturaSvg - paddingY}
-                stroke="#e2e8f0"
+                className="stroke-slate-200"
                 strokeWidth="1"
               />
 
@@ -259,7 +259,7 @@ export function EvolucaoPatrimonio({ transacoes }: EvolucaoPatrimonioProps) {
             {seriePatrimonio.slice(-4).map((item) => (
               <div
                 key={item.chaveMes}
-                className="rounded-xl bg-slate-50 p-3 border border-slate-100"
+                className="rounded-lg border border-slate-100 bg-slate-50 p-2.5"
               >
                 <span className="text-xs font-semibold text-slate-500 block">
                   {item.labelMes}
