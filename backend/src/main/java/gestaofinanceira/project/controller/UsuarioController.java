@@ -5,6 +5,7 @@ import gestaofinanceira.project.service.UsuarioService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.math.BigDecimal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import gestaofinanceira.project.config.SessionOwnershipFilter;
@@ -53,6 +54,13 @@ public class UsuarioController {
     @PutMapping("/{id}")
     public Usuario atualizar(@PathVariable Integer id, @RequestBody Usuario usuario) {
         return usuarioService.atualizar(id, usuario);
+    }
+
+    public record AlteracaoPerfil(String nome, BigDecimal salarioLiquido) {}
+
+    @PutMapping("/{id}/perfil")
+    public Usuario atualizarPerfil(@PathVariable Integer id, @RequestBody AlteracaoPerfil perfil) {
+        return usuarioService.atualizarPerfil(id, perfil.nome(), perfil.salarioLiquido());
     }
 
     @DeleteMapping("/{id}")

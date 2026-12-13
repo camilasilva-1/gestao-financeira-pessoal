@@ -5,7 +5,9 @@ import gestaofinanceira.project.repository.UsuarioRepository;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -68,6 +70,22 @@ public class UsuarioService {
             existente.setSenha(passwordEncoder.encode(usuario.getSenha()));
         }
         return usuarioRepository.save(existente);
+    }
+
+    @Transactional
+    public Usuario atualizarPerfil(Integer id, String nome, BigDecimal salarioLiquido) {
+        if (nome == null || nome.isBlank() || nome.strip().length() > 255) {
+            throw new IllegalArgumentException("Informe um nome de até 255 caracteres");
+        }
+        if (salarioLiquido != null && (salarioLiquido.signum() < 0
+                || salarioLiquido.compareTo(new BigDecimal("100000000000000000")) >= 0
+                || salarioLiquido.stripTrailingZeros().scale() > 2)) {
+            throw new IllegalArgumentException("Informe um salário não negativo com até duas casas decimais");
+        }
+
+        // O perfil altera apenas a apresentação da conta e a referência de renda.
+        usuarioRepository.atualizarPerfil(id, nome.strip(), salarioLiquido);
+        return buscarPorId(id);
     }
 
     public void deletar(Integer id) {

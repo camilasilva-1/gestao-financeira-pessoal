@@ -8,6 +8,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
@@ -24,6 +25,8 @@ public class SessionOwnershipFilter extends OncePerRequestFilter {
     public static final String USER_ID = "AUTH_USER_ID";
     private final TransacaoRepository transacoes;
     private final OrcamentoRepository orcamentos;
+    @Value("${app.cors.origin:http://localhost:5173}")
+    private String origemPermitida = "http://localhost:5173";
 
     public SessionOwnershipFilter(TransacaoRepository transacoes, OrcamentoRepository orcamentos) {
         this.transacoes = transacoes;
@@ -46,7 +49,7 @@ public class SessionOwnershipFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String origin = req.getHeader("Origin");
-        if ("http://localhost:5173".equals(origin)) {
+        if (origemPermitida.equals(origin)) {
             res.setHeader("Access-Control-Allow-Origin", origin);
             res.setHeader("Access-Control-Allow-Credentials", "true");
             res.setHeader("Vary", "Origin");
@@ -99,7 +102,17 @@ public class SessionOwnershipFilter extends OncePerRequestFilter {
         Matcher m;
         boolean authorized = false;
 
-        if ((m = match(path, "^/api/usuarios/(\\d+)$")).matches()) {
+        if ("/api/cartoes".equals(path)) {
+            authorized = "GET".equals(method) || "POST".equals(method);
+
+        } else if (("PUT".equals(method) && path.matches("^/api/cartoes/\\d+$"))
+                || ("POST".equals(method) && path.matches("^/api/cartoes/\\d+/despesas$"))) {
+            authorized = true; // O serviço consulta o cartão pelo dono da sessão.
+
+        } else if ((m = match(path, "^/api/usuarios/(\\d+)/perfil$")).matches()) {
+            authorized = "PUT".equals(method) && hasOwnId(m.group(1), userId);
+
+        } else if ((m = match(path, "^/api/usuarios/(\\d+)$")).matches()) {
             authorized = hasOwnId(m.group(1), userId);
 
         } else if ((m = match(path, "^/api/transacoes/usuario/(\\d+)$")).matches()) {
@@ -143,6 +156,9 @@ public class SessionOwnershipFilter extends OncePerRequestFilter {
         } else if ((m = match(path, "^/metas/(?:usuario|criar|calcular)/(\\d+)$")).matches()) {
             authorized = hasOwnId(m.group(1), userId)
                 && ("GET".equals(method) || "POST".equals(method));
+        } else if ((m = match(path, "^/metas/(\\d+)/usuario/(\\d+)/detalhes$")).matches()) {
+            authorized = "PUT".equals(method) && hasOwnId(m.group(2), userId);
+
         } else if ((m = match(path, "^/metas/(\\d+)/usuario/(\\d+)$")).matches()) {
             authorized = hasOwnId(m.group(2), userId)
                 && ("PUT".equals(method) || "DELETE".equals(method));

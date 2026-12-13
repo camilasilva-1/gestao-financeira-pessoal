@@ -74,6 +74,11 @@ public class TransacaoService {
     // Cadastro usando DTO enviado pelo React
 
     public Transacao adicionarDTO(TransacaoDTO dto) {
+        BigDecimal valor = dto.getValor() == null ? null : BigDecimal.valueOf(dto.getValor());
+        return adicionarDTO(dto, valor);
+    }
+
+    Transacao adicionarDTO(TransacaoDTO dto, BigDecimal valor) {
         if (dto.getDataTransacao() == null) {
             throw new IllegalArgumentException("Data é obrigatória");
         }
@@ -81,9 +86,7 @@ public class TransacaoService {
         Transacao t = new Transacao();
         t.setDescricao(dto.getDescricao());
 
-        if (dto.getValor() != null) {
-            t.setValor(BigDecimal.valueOf(dto.getValor()));
-        }
+        t.setValor(valor);
 
         if (dto.getTipo() != null) {
             t.setTipo(Tipo.valueOf(dto.getTipo().toUpperCase()));
@@ -106,7 +109,7 @@ public class TransacaoService {
                 ? null
                 : categoriaRepository.findById(dto.getCategoriaId())
                         .orElseThrow(() ->
-                                new RuntimeException("Categoria não encontrada"));
+                                new IllegalArgumentException("Categoria não encontrada"));
 
         t.setUsuario(usuario);
         t.setCategoria(categoria);
